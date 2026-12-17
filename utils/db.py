@@ -356,13 +356,17 @@ def advance_round(match_id: str, round_number: int) -> bool:
     match_ref = db.reference(f"matches/{match_id}")
     round_number_ref = match_ref.child("round_number")
 
+    advanced = {"ok": False}
+
     def _txn(current):
+        advanced["ok"] = False  # reset: Firebase may retry this function
         if current != round_number:
             return current  # already advanced by the other tab - no-op
+        advanced["ok"] = True
         return round_number + 1
 
-    new_value = round_number_ref.transaction(_txn)
-    if new_value != round_number + 1:
+    round_number_ref.transaction(_txn)
+    if not advanced["ok"]:
         return False
 
     state = match_ref.get()
